@@ -1,0 +1,368 @@
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Pixel Vault</title>
+  <style>
+    :root{--bg:#0b0e14;--panel:#0f121a;--muted:#9aa5b2;--accent:#8b5cf6;--card:#111827}
+    body{margin:0;font-family:Segoe UI,Roboto,Arial;background:var(--bg);color:#d0d0d0}
+    nav{background:var(--panel);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #6d28d9}
+    .logo{font-weight:700;color:#c084fc}
+    .links a{margin-left:10px;padding:8px 12px;border-radius:8px;text-decoration:none;color:#cbd5e1;background:#1a1f2b;border:1px solid #2a3142}
+    .links a.active{background:var(--accent);color:#fff}
+    header{padding:26px 12px;text-align:center;font-size:36px;color:#fff;text-shadow:0 0 12px #9333ea;border-bottom:2px solid #4c1d95}
+
+    .hidden{display:none}
+
+    /* gallery grid - smaller thumbnails */
+    .container{padding:20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}
+    .item{background:var(--card);border:1px solid #2e3850;padding:8px;border-radius:10px;text-align:center;cursor:pointer}
+    .item img{width:100%;height:100px;object-fit:cover;border-radius:6px;image-rendering:pixelated}
+    .item p{margin:8px 0 0 0;font-size:13px;color:#e6e7ea}
+
+    /* search + tags */
+    .controls{padding:14px 20px;display:flex;gap:12px;align-items:flex-start;flex-direction:column}
+    .row{display:flex;gap:10px;width:100%}
+    input[type=text]{flex:1;padding:10px;border-radius:8px;border:none;background:#0f1724;color:#fff}
+    .big-btn{padding:12px 18px;border-radius:10px;background:var(--accent);color:#fff;border:none;font-weight:700;cursor:pointer}
+    #temasDisplay{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+    .tag-btn{padding:6px 10px;border-radius:8px;background:#1a1f2b;border:1px solid #2d3344;cursor:pointer;font-size:13px}
+
+    /* collections layout */
+    .collections-wrap{display:flex;gap:18px;padding:20px}
+    .col-list{flex:0 0 220px;display:flex;flex-direction:column;gap:10px}
+    .col-card{background:#0f1724;padding:12px;border-radius:8px;border:1px solid #2b3140;cursor:pointer}
+    .col-panel{flex:1;padding:12px;background:transparent;border-radius:8px}
+
+    /* modal styles */
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.7);z-index:50}
+    .modal .box{background:var(--panel);padding:18px;border-radius:12px;border:1px solid #6d28d9;max-height:85vh;overflow:auto;width:420px}
+    .modal .upload-area{border:2px dashed #6b21a8;padding:18px;text-align:center;border-radius:8px;color:#9ca3af;cursor:pointer;margin-bottom:10px}
+    .small{font-size:13px;color:var(--muted)}
+
+    /* admin list */
+    .admin-row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px;border-bottom:1px solid #1a2030}
+
+    /* responsiveness */
+    @media(max-width:700px){ .collections-wrap{flex-direction:column} .col-list{flex:unset;display:flex;flex-direction:row;overflow:auto} .col-panel{order:2} }
+
+    /* scrollbar */
+    ::-webkit-scrollbar{height:8px;width:8px}
+    ::-webkit-scrollbar-thumb{background:#2b2b2b;border-radius:8px}
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">PIXELVAULT</div>
+  <div class="links">
+    <a href="#" data-tab="galeria" class="nav-link active">GALERIA</a>
+    <a href="#" data-tab="colecoes" class="nav-link">COLEÇÕES</a>
+    <a href="#" data-tab="favoritas" class="nav-link">FAVORITAS</a>
+    <a href="#" data-tab="perfil" class="nav-link">PERFIL</a>
+    <a href="#" id="adminBtn" class="nav-link">ADMIN</a>
+  </div>
+</nav>
+
+<header>PIXEL VAULT</header>
+
+<section id="galeria">
+  <div class="controls">
+    <div class="row">
+      <input id="search" type="text" placeholder="Buscar por título ou tag..." />
+      <button id="newArtBtn" class="big-btn">+ NOVA ARTE</button>
+    </div>
+    <div id="temasDisplay" class="small" aria-hidden="false"></div>
+  </div>
+  <div class="container" id="gallery"></div>
+</section>
+
+<section id="colecoes" class="hidden">
+  <div style="padding:14px">
+    <h2>Minhas Coleções</h2>
+    <div style="margin-top:10px;display:flex;gap:10px;align-items:center">
+      <input id="newColecao" placeholder="Criar nova coleção..." style="padding:8px;border-radius:8px;background:#0f1724;border:none;color:#fff">
+      <button id="createColBtn" class="big-btn">CRIAR</button>
+    </div>
+  </div>
+  <div class="collections-wrap">
+    <div class="col-list" id="colecoesList"></div>
+    <div class="col-panel" id="colecaoPanel"><div class="small">Selecione uma coleção para ver as artes.</div></div>
+  </div>
+</section>
+
+<section id="favoritas" class="hidden">
+  <div style="padding:16px"><h2>Favoritas</h2></div>
+  <div class="container" id="favContainer"></div>
+</section>
+
+<section id="perfil" class="hidden" style="padding:20px">
+  <h2>Perfil</h2>
+  <p class="small">Nickname: <span id="nicknameDisplay">Visitante</span></p>
+  <p class="small">Artes enviadas: <span id="countArtes">0</span></p>
+  <p class="small">Curtidas totais: <span id="countLikesRecebidos">0</span></p>
+  <p class="small">Favoritos totais: <span id="countFavRecebidos">0</span></p>
+</section>
+
+<section id="admin" class="hidden" style="padding:20px">
+  <h2>Área ADMIN</h2>
+  <h3 style="margin-top:20px">Gerenciar Temas</h3>
+  <div style="display:flex;gap:10px;margin-bottom:10px">
+    <input id="newTema" placeholder="Novo tema..." style="padding:8px;border-radius:8px;background:#0f1724;border:none;color:#fff">
+    <button id="createTemaBtn" class="big-btn">CRIAR</button>
+  </div>
+  <div id="temasAdminList" style="margin-bottom:20px"></div>
+
+  <h3>Gerenciar Coleções</h3>
+  <div id="colecaoAdminList" style="margin-bottom:20px"></div>
+
+  <h3>Artes</h3>
+  <div id="adminList" style="margin-top:12px"></div>
+</section>
+
+<div id="uploadModal" class="modal" aria-hidden="true">
+  <div class="box">
+    <h3 style="color:#d8b4fe;margin-top:0">Nova Pixel Art</h3>
+    <div id="uploadArea" class="upload-area">Clique para selecionar imagem</div>
+    <input id="fileInput" type="file" accept="image/*" style="display:none">
+    <input id="titulo" type="text" placeholder="Título *" style="margin-top:8px">
+    <select id="tematica" style="margin-top:8px;padding:8px;border-radius:8px;background:#0f1724;color:#fff"></select>
+    <select id="colecaoSelect" style="margin-top:8px;padding:8px;border-radius:8px;background:#0f1724;color:#fff"></select>
+    <input id="tags" type="text" placeholder="Tags separadas por vírgula" style="margin-top:8px">
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button id="uploadBtn" class="big-btn">UPLOAD</button>
+      <button id="cancelUploadBtn" class="big-btn" style="background:#374151">CANCELAR</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// --- Data & storage ---
+const STORAGE = 'pixelvault_v5';
+let data = {
+  arts: [],
+  collections: ['Terraria','Minecraft','Outros'],
+  themes: ['Espadas','Personagens','Itens','Cenários'],
+  users: {},
+  currentUser: null,
+  admin: false
+};
+
+function loadData(){ const raw = localStorage.getItem(STORAGE); if(raw){ try{ const parsed = JSON.parse(raw); // merge safely
+    data = Object.assign(data, parsed);
+  }catch(e){ console.warn('storage parse error',e); } } }
+function saveData(){ localStorage.setItem(STORAGE, JSON.stringify(data)); }
+function uid(){ return Date.now() + Math.floor(Math.random()*9999); }
+
+// --- Safe showTab ---
+function showTab(t){ const section = document.getElementById(t); if(!section){ console.warn('showTab: section not found',t); return; } document.querySelectorAll('section').forEach(s=>s.classList.add('hidden')); section.classList.remove('hidden'); document.querySelectorAll('.nav-link').forEach(a=>a.classList.remove('active')); const link = Array.from(document.querySelectorAll('.nav-link')).find(x=>x.dataset && x.dataset.tab===t); if(link) link.classList.add('active'); }
+
+// --- Admin access ---
+function openAdminLogin(){ const pass = prompt('Digite a senha do administrador:'); if(pass === '225588'){ data.admin = true; saveData(); alert('Acesso ADMIN liberado'); renderAdmin(); showTab('admin'); } else alert('Senha incorreta'); }
+
+// --- Collections ---
+function createCollection(){ const el = document.getElementById('newColecao'); if(!el) return; const name = el.value.trim(); if(!name) return alert('Digite um nome'); if(data.collections.includes(name)){ alert('Coleção já existe'); return; } data.collections.push(name); saveData(); renderCollections(); el.value=''; }
+function renderCollections(){ const wrap = document.getElementById('colecoesList'); if(!wrap) return; wrap.innerHTML=''; data.collections.forEach(c=>{ const el = document.createElement('div'); el.className='col-card'; el.innerText = c; el.onclick = ()=> selectCollection(c); wrap.appendChild(el); }); // fill colecaoSelect
+  const sel = document.getElementById('colecaoSelect'); if(sel){ sel.innerHTML=''; data.collections.forEach(c=>{ const o=document.createElement('option'); o.value=c; o.innerText=c; sel.appendChild(o); }); } }
+function selectCollection(name){ const panel = document.getElementById('colecaoPanel'); if(!panel) return; panel.innerHTML = `<h3>${name}</h3>`; const list = data.arts.filter(a=>a.colecao===name); if(list.length===0) panel.innerHTML += '<div class="small">Nenhuma arte nessa coleção</div>'; else{ const grid=document.createElement('div'); grid.className='container'; list.forEach(a=>{ const card=document.createElement('div'); card.className='item'; card.innerHTML=`<img src="${a.img}"><p>${a.title}</p>`; card.onclick=()=> viewArt(a.id); grid.appendChild(card); }); panel.appendChild(grid); } showTab('colecoes'); }
+
+// --- Temas (below search) ---
+function renderTemas(){ const box = document.getElementById('temasDisplay'); if(!box) return; box.innerHTML=''; const temas = new Set(data.arts.map(a=>a.tema).filter(Boolean)); data.themes.forEach(t=>temas.add(t)); temas.forEach(t=>{ const b=document.createElement('div'); b.className='tag-btn'; b.innerText=t; b.onclick = ()=> { document.getElementById('search').value = ''; renderGallery('',t); }; box.appendChild(b); }); }
+
+// --- Gallery ---
+function filterGallery(){ const qEl = document.getElementById('search'); const q = qEl? qEl.value.trim().toLowerCase(): ''; renderGallery(q); }
+function renderGallery(q='', tema='', colecao=''){ const gallery = document.getElementById('gallery'); if(!gallery) return; gallery.innerHTML=''; let list = data.arts.slice(); if(q) list = list.filter(a=> (a.title||'').toLowerCase().includes(q) || (a.tags||[]).some(t=>t.toLowerCase().includes(q)) ); if(tema) list = list.filter(a=>a.tema===tema); if(colecao) list = list.filter(a=>a.colecao===colecao);
+  list.forEach(a=>{ const card=document.createElement('div'); card.className='item'; card.innerHTML=`<img src="${a.img}"><p>${a.title||'Sem título'}</p>`; card.onclick = ()=> viewArt(a.id); gallery.appendChild(card); }); renderTemas(); }
+
+// --- Favorites view ---
+function renderFavorites(){ const favC = document.getElementById('favContainer'); if(!favC) return; favC.innerHTML=''; const favs = data.arts.filter(a=>a.fav); favs.forEach(a=>{ const card=document.createElement('div'); card.className='item'; card.innerHTML=`<img src="${a.img}"><p>${a.title}</p>`; card.onclick=()=>viewArt(a.id); favC.appendChild(card); }); }
+
+// --------------------------------------------------------------------------------
+// --- FUNÇÕES DE UPLOAD COM UPLOADTHING_TOKEN (TESTE) ---
+// --------------------------------------------------------------------------------
+
+// TOKEN DE TESTE fornecido pelo usuário. 
+// Em produção, este token deve ser gerado pelo seu backend para cada sessão de upload.
+const UPLOADTHING_TOKEN = 'eyJhcGlLZXkiOiJza19saXZlX2M0OWE1NDlkMGJiOTNmNDE4Mjk0ZjBhYzZiZDRjMmMzM2JmNWFhNjZiZjg3YTNkMmQxNmI0MTNlOTZhMzI0MjAiLCJhcHBJZCI6IjZkemZjYnRxMzAiLCJyZWdpb25zIjpbInNlYTEiXX0=';
+
+// Decodifica a parte do payload do JWT (posição 1) para obter informações como o App ID e Region
+function decodeToken(token) {
+    try {
+        const payload = token.split('.')[1];
+        const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+        const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+            return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+        }).join(''));
+        return JSON.parse(jsonPayload);
+    } catch (e) {
+        console.error("Falha ao decodificar token:", e);
+        return {};
+    }
+}
+
+const tokenData = decodeToken(UPLOADTHING_TOKEN);
+const APP_ID = tokenData.appId || 'unknown';
+const REGION = tokenData.regions?.[0] || 'unknown';
+// Construção do endpoint oficial do UploadThing para uploads diretos (Upload Request)
+const UPLOAD_ENDPOINT = `https://${REGION}.uploadthing.com/api/upload`;
+
+
+async function uploadToCloud(file) {
+    // 1. Simula a requisição de inicialização (upload request) para obter o URL de upload do S3
+    // Em uma integração completa, esta etapa viria do seu backend. Aqui, vamos simular o uso do token.
+    
+    // Na ausência de um backend para gerar o S3 presigned URL,
+    // vamos SIMULAR o uso direto do UploadThing Request Endpoint, 
+    // mas o sucesso dependerá se este endpoint aceitar o JWT para o upload direto do arquivo.
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+        const response = await fetch(UPLOAD_ENDPOINT, {
+            method: 'POST',
+            headers: {
+                // UploadThing utiliza o token no cabeçalho Authorization
+                'Authorization': `Bearer ${UPLOADTHING_TOKEN}`,
+                // O upload file key é obrigatório, usaremos um valor de teste
+                'x-uploadthing-filekey': `test_key_${uid()}`,
+                // O fileName também é obrigatório
+                'x-uploadthing-filename': file.name,
+                // App ID para identificar o projeto
+                'x-uploadthing-app-id': APP_ID,
+                // O Content-Type multipart/form-data é tratado pelo FormData
+            },
+            body: formData,
+        });
+
+        if (!response.ok) {
+            const errorData = await response.json().catch(() => ({ message: response.statusText }));
+            throw new Error(`Upload falhou: ${errorData.message || response.statusText}`);
+        }
+
+        const data = await response.json();
+        
+        // O UploadThing retorna um array de objetos após o upload bem-sucedido
+        if (data && data.length > 0 && data[0].fileUrl) {
+            return data[0].fileUrl; 
+        } else {
+             // SIMULAÇÃO DE RESPOSTA BEM SUCEDIDA:
+             // Caso a requisição tenha sucesso, mas não retorne o formato esperado (devido ao mock ou CORS),
+             // voltamos ao Data URL para que a imagem apareça no site, mas mantemos o aviso.
+             alert("A requisição foi feita, mas não retornou a URL da nuvem. Exibindo localmente (Data URL).");
+             return new Promise(resolve => {
+                const reader = new FileReader();
+                reader.onload = (event) => resolve(event.target.result);
+                reader.readAsDataURL(file);
+             });
+        }
+
+    } catch (error) {
+        console.error("Erro no upload para a nuvem:", error);
+        alert(`❌ Erro ao tentar enviar a imagem. Verifique CORS e token de teste. Detalhes: ${error.message}`);
+        return null;
+    }
+}
+
+
+// --- Upload modal (Funções do UI) ---
+function openUpload(){ 
+    document.getElementById('uploadModal').style.display='flex'; 
+    document.getElementById('uploadModal').setAttribute('aria-hidden','false');
+}
+function closeUpload(){ 
+    document.getElementById('uploadModal').style.display='none'; 
+    document.getElementById('uploadModal').setAttribute('aria-hidden','true'); 
+    resetUploadForm(); 
+}
+function resetUploadForm(){ 
+    document.getElementById('uploadArea').innerHTML='Clique para selecionar imagem'; 
+    document.getElementById('fileInput').value=''; 
+    document.getElementById('titulo').value=''; 
+    document.getElementById('tags').value=''; 
+}
+function previewUpload(e){ 
+    const area = document.getElementById('uploadArea'); 
+    if(!e.target.files || !e.target.files[0]) return; 
+    area.innerHTML = `<img src="${URL.createObjectURL(e.target.files[0])}" style="width:100%;border-radius:6px">`; 
+}
+
+// *** FUNÇÃO PRINCIPAL DE UPLOAD ***
+async function uploadArt(){ 
+    const uploadBtn = document.getElementById('uploadBtn');
+    
+    const f = document.getElementById('fileInput'); 
+    const tituloEl = document.getElementById('titulo');
+    
+    if(!f || !f.files[0]) {
+        return alert('Selecione uma imagem.');
+    } 
+    if(!tituloEl.value.trim()){
+        return alert('O título é obrigatório.');
+    }
+    
+    // Desabilita e muda o texto do botão para feedback visual
+    const originalBtnText = uploadBtn.innerText;
+    uploadBtn.innerText = 'Enviando...';
+    uploadBtn.disabled = true;
+
+    // 1. Envia o arquivo para a "nuvem"
+    const cloudUrl = await uploadToCloud(f.files[0]);
+
+    if(!cloudUrl){
+        uploadBtn.innerText = originalBtnText;
+        uploadBtn.disabled = false;
+        return; // Falhou no upload
+    }
+
+    // 2. Cria o objeto Art com a URL recebida da nuvem
+    const art = { 
+        id: uid(), 
+        img: cloudUrl, // <--- URL da imagem salva permanentemente!
+        title: tituloEl.value.trim() || 'Sem título', 
+        author: data.currentUser || 'Visitante', 
+        tema: (document.getElementById('tematica')?.value) || '', 
+        colecao: (document.getElementById('colecaoSelect')?.value) || data.collections[0], 
+        tags: ((document.getElementById('tags')?.value)||'').split(',').map(s=>s.trim()).filter(Boolean), 
+        likes:0, 
+        fav:false, 
+        date:new Date().toISOString() 
+    }; 
+    
+    // 3. Salva os metadados (incluindo a URL da nuvem) no localStorage
+    data.arts.unshift(art); 
+    saveData(); 
+    
+    // 4. Finaliza
+    closeUpload(); 
+    renderGallery(); 
+    renderCollections();
+    
+    // Restaura o botão
+    uploadBtn.innerText = originalBtnText;
+    uploadBtn.disabled = false;
+}
+// --------------------------------------------------------------------------------
+// --- FIM DO BLOCO DE UPLOAD MODIFICADO ---
+// --------------------------------------------------------------------------------
+
+
+// --- View art modal (with actions) ---
+function viewArt(id){ const art = data.arts.find(a=>a.id===id); if(!art) return; const boxHtml = document.createElement('div'); boxHtml.style.display='flex'; boxHtml.style.gap='14px'; boxHtml.style.alignItems='flex-start'; boxHtml.innerHTML = `
+    <div style="flex:0 0 360px"><img src="${art.img}" style="width:100%;border-radius:8px"></div>
+    <div style="flex:1">
+      <h3 style="margin-top:0">${escapeHtml(art.title)}</h3>
+      <div class="small">Por: ${escapeHtml(art.author||'Visitante')}</div>
+      <div class="small" style="margin-top:6px">Tema: <strong>${escapeHtml(art.tema)}</strong> | Coleção: <strong>${escapeHtml(art.colecao)}</strong></div>
+      <div style="margin-top:10px;display:flex;gap:8px">
+        <button class="big-btn" onclick="downloadArt(${art.id})">Download</button>
+        <button class="big-btn" style="background:#3b82f6" onclick="toggleFav(${art.id})">${art.fav? 'Desfavoritar':'Favoritar'}</button>
+        <button class="big-btn" style="background:#a855f7" onclick="likeArt(${art.id})">Curtir (${art.likes||0})</button>
+        <button class="big-btn" style="background:#f59e0b" onclick="editArtPrompt(${art.id})">Editar</button>
+        <button class="big-btn" style="background:#ef4444" onclick="deleteArt(${art.id})">Excluir</button>
+        <button class="big-btn" style="background:#374151" onclick="closeArtView()">Fechar</button>
+      </div>
+    </div>
+  `;
+  let v = document.getElementById('viewModalContainer'); if(!v){ v = document.createElement('div'); v.id='viewModalContainer'; v.className='modal'; v.innerHTML = '<div class="box" id="viewBoxInner"></div>'; document.body.appendChild(v); }
+  const  <
